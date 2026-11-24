@@ -1,0 +1,11 @@
+{
+  "name": "lien-pham-portfolio",
+  "private": true,
+  "description": "lienpham.space: free assessment page, form intake and Retell speed-to-lead call.",
+  "scripts": {
+    "start": "echo 'Static page plus /api functions; use vercel dev if you need a local server.'"
+  },
+  "dependencies": {
+    "@vercel/blob": "^2.0.0"
+  }
+}
