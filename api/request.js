@@ -112,6 +112,45 @@ async function startRetellCall(record) {
   }
 }
 
+// Send a flat, sheet-friendly copy of the submission to the Make webhook.
+async function sendToMake(url, record) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6000);
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({
+        submitted_at: record.createdAt,
+        submission_id: record.id,
+        name: record.name,
+        email: record.email,
+        phone: record.businessPhone,
+        business_name: record.businessName,
+        website: record.businessWebsite,
+        desired_outcome: OUTCOME_LABELS[record.desiredOutcome] || record.desiredOutcome,
+        specific_problem: record.specificProblem,
+        repeated_task: record.repeatedTask,
+        friction: record.friction,
+        weekly_hours_and_owner: record.weeklyHoursAndOwner,
+        desired_change: record.desiredChange,
+        call_consent: record.callConsent ? 'yes' : 'no',
+        call_status: record.call ? [record.call.call, record.call.reason].filter(Boolean).join(': ') : '',
+        call_id: (record.call && record.call.callId) || '',
+        source: record.source,
+      }),
+    });
+    if (!response.ok) console.error('Make webhook failed', response.status);
+    return response.ok;
+  } catch (error) {
+    console.error('Make webhook error', error);
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
 
@@ -158,8 +197,10 @@ export default async function handler(req, res) {
   if (weeklyHoursAndOwner.length < 15) return fail(res, 400, 'Hours and who does the work needs at least 15 characters.');
   if (desiredChange.length < 30) return fail(res, 400, 'What would change needs at least 30 characters.');
 
-  if (!process.env.BLOB_READ_WRITE_TOKEN) {
-    fail(res, 500, 'Assessment storage is not configured on this preview yet. Please email letschat@lienpham.space instead.');
+  const hasBlob = Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+  const makeUrl = process.env.MAKE_LEAD_WEBHOOK_URL;
+  if (!hasBlob && !makeUrl) {
+    fail(res, 500, 'Assessment storage is not configured yet. Please email letschat@lienpham.space instead.');
     return;
   }
 
@@ -187,13 +228,27 @@ export default async function handler(req, res) {
   const callResult = await startRetellCall(record);
   record.call = callResult;
 
-  await put(`assessments/${createdAt.slice(0, 10)}-${emailHash}.json`, JSON.stringify(record), {
-    access: 'private',
-    addRandomSuffix: true,
-    allowOverwrite: false,
-    contentType: 'application/json',
-    token: process.env.BLOB_READ_WRITE_TOKEN,
-  });
+  // Save to every configured destination; succeed if at least one worked.
+  const saved = [];
+  if (makeUrl && (await sendToMake(makeUrl, record))) saved.push('make');
+  if (hasBlob) {
+    try {
+      await put(`assessments/${createdAt.slice(0, 10)}-${emailHash}.json`, JSON.stringify(record), {
+        access: 'private',
+        addRandomSuffix: true,
+        allowOverwrite: false,
+        contentType: 'application/json',
+        token: process.env.BLOB_READ_WRITE_TOKEN,
+      });
+      saved.push('blob');
+    } catch (error) {
+      console.error('Blob save failed', error);
+    }
+  }
+  if (!saved.length) {
+    fail(res, 502, 'Something went wrong saving your answers. Please try again, or email letschat@lienpham.space.');
+    return;
+  }
 
   res.status(200).json({ ok: true, call: callResult.call });
 }
