@@ -7,6 +7,6 @@ Live site for Lien Pham: free 15-minute assessment, five-question intake, and a 
 - `api/requests.js`: view submissions at `/api/requests?key=SIGNUPS_VIEW_KEY` (add `&format=csv` for CSV)
 - `reactivation/`: separate page, unchanged
 
-Environment variables (Vercel project settings): see `.env.example`. Calls are skipped safely if the Retell variables are missing; the form still saves.
+Environment variables (Vercel project settings): see `.env.example`. Leads go to the Make webhook in `MAKE_LEAD_WEBHOOK_URL` (Google Sheet + email to Lien). Calls are skipped safely if the Retell variables are missing; the form still saves.
 
 The previous single-file site is in this repo's git history (commit before the assessment-site merge).
