@@ -51,6 +51,21 @@ export function toE164(input) {
   return null;
 }
 
+// Readable AU format for the sheet and emails. The spaces also stop Google
+// Sheets turning the number into a figure and dropping the leading 0.
+function displayPhone(input) {
+  const e164 = toE164(input);
+  if (e164 && e164.startsWith('+614') && e164.length === 12) {
+    const d = '0' + e164.slice(3);
+    return `${d.slice(0, 4)} ${d.slice(4, 7)} ${d.slice(7)}`;
+  }
+  if (e164 && /^\+61[2378]\d{8}$/.test(e164)) {
+    const d = '0' + e164.slice(3);
+    return `(${d.slice(0, 2)}) ${d.slice(2, 6)} ${d.slice(6)}`;
+  }
+  return e164 || String(input || '').trim();
+}
+
 function withinCallHours(now = new Date()) {
   const tz = process.env.CALL_TIMEZONE || 'Australia/Sydney';
   const start = Number(process.env.CALL_HOUR_START || 8);
@@ -126,7 +141,7 @@ async function sendToMake(url, record) {
         submission_id: record.id,
         name: record.name,
         email: record.email,
-        phone: record.businessPhone,
+        phone: displayPhone(record.businessPhone),
         business_name: record.businessName,
         website: record.businessWebsite,
         desired_outcome: OUTCOME_LABELS[record.desiredOutcome] || record.desiredOutcome,
@@ -222,7 +237,7 @@ export default async function handler(req, res) {
     desiredChange,
     callConsent,
     createdAt,
-    source: 'lienpham-site-v2',
+    source: 'lienpham.space',
   };
 
   const callResult = await startRetellCall(record);
