@@ -68,8 +68,10 @@ function displayPhone(input) {
 
 function withinCallHours(now = new Date()) {
   const tz = process.env.CALL_TIMEZONE || 'Australia/Sydney';
-  const start = Number(process.env.CALL_HOUR_START || 8);
-  const end = Number(process.env.CALL_HOUR_END || 20);
+  // Default is any time of day: the lead ticked an explicit "call me now, even
+  // outside business hours" box. Set CALL_HOUR_START / CALL_HOUR_END to limit it.
+  const start = Number(process.env.CALL_HOUR_START || 0);
+  const end = Number(process.env.CALL_HOUR_END || 24);
   const hour = Number(new Intl.DateTimeFormat('en-AU', { hour: 'numeric', hourCycle: 'h23', timeZone: tz }).format(now));
   return hour >= start && hour < end;
 }
